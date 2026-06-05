@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Minecraft 2D + 3D Builder</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel2: #1f2937;
+      --line: #374151;
+      --text: #e5e7eb;
+      --accent: #22c55e;
+      --ghost: rgba(148, 163, 184, 0.25);
+      --cell: 20px;
+      --gap: 1px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      touch-action: none;
+    }
+
+    button, input[type="number"] {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 14px;
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      cursor: pointer;
+    }
+
+    button:active {
+      background: var(--accent);
+      color: #000;
+    }
+
+    button.active {
+      outline: 2px solid var(--accent);
+    }
+
+    button.primary {
+      background: #14532d;
+      border-color: #22c55e;
+    }
+
+    .open3d-btn,
+    .fs-btn {
+      position: fixed;
+      top: 12px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      font-size: 24px;
+      color: #000;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+
+    .open3d-btn {
+      right: 12px;
+    }
+
+    .fs-btn {
+      right: 68px;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .topbar,
+    .toolbar,
+    .status,
+    .palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .topbar {
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .topbar-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .topbar-right {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .status {
+      font-size: 13px;
+      opacity: .95;
+      gap: 6px;
+    }
+
+    .toolbar {
+      gap: 6px;
+    }
+
+    .toolbar button {
+      flex: 1;
+      white-space: nowrap;
+    }
+
+    .grid-wrap {
+      overflow: auto;
+      display: grid;
+      justify-content: center;
+      align-content: start;
+      padding: 6px;
+      flex: 1;
+      min-height: 0;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
+
+    .grid {
+      display: grid;
+      gap: var(--gap);
+      background: var(--line);
+      padding: var(--gap);
+      border-radius: 10px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .cell {
+      width: var(--cell);
+      aspect-ratio: 1 / 1;
+      background: #0b1220;
+      border: 0;
+      padding: 0;
+      outline: none;
+      touch-action: none;
+    }
+
+    .ghost {
+      box-shadow: inset 0 0 0 999px var(--ghost);
+    }
+
+    .legend {
+      margin-top: 8px;
+      font-size: 12px;
+      opacity: .88;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .palette {
+      margin: 6px 0 8px;
+      max-height: 120px;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .palette button {
+      padding: 6px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      min-width: auto;
+      min-height: auto;
+    }
+
+    .chip {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255,255,255,.25);
+    }
+
+    input[type="number"] {
+      width: 60px;
+      padding: 8px 10px;
+      touch-action: manipulation;
+    }
+
+    .viewport {
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      width: min(42vw, 260px);
+      height: min(28vh, 180px);
+      min-width: 180px;
+      min-height: 120px;
+      background: #0b1220;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      z-index: 900;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viewport-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      background: var(--panel2);
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .viewport-body {
+      flex: 1;
+      min-height: 0;
+    }
+
+    #threeWrap {
+      width: 100%;
+      height: 100%;
+    }
+
+    .fullscreen-mode .app {
+      display: none;
+    }
+
+    .fullscreen-mode .viewport {
+      left: 0;
+      top: 0;
+      right: auto;
+      bottom: auto;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+      z-index: 1001;
+    }
+
+    .fullscreen-mode .fs-btn {
+      background: #f59e0b;
+    }
+
+    @media (min-width: 769px) {
+      :root {
+        --cell: 24px;
+      }
+
+      .app {
+        flex-direction: row;
+        padding: 12px;
+      }
+
+      .panel {
+        flex: 1;
+        padding: 12px;
+      }
+
+      .toolbar button {
+        flex: 0 0 auto;
+      }
+
+      .legend {
+        font-size: 13px;
+        gap: 14px;
+      }
+
+      .open3d-btn,
+      .fs-btn {
+        width: 56px;
+        height: 56px;
+        font-size: 28px;
+      }
+
+      .fs-btn {
+        right: 76px;
+      }
+
+      .viewport {
+        width: 320px;
+        height: 220px;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.156.1/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.156.1/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <button class="open3d-btn" id="open3d">⟳</button>
+  <button class="fs-btn" id="toggleFs">⛶</button>
+
+  <div class="viewport" id="viewport">
+    <div class="viewport-header" id="viewportHeader">
+      <strong>3D náhled</strong>
+      <span>živě</span>
+    </div>
+    <div class="viewport-body">
+      <div id="threeWrap"></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="panel">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="toolbar">
+            <button id="prevLayer">◀</button>
+            <button id="nextLayer" class="primary">▶</button>
+            <button id="addLayer">+</button>
+            <button id="copyPrevLayer">📋</button>
+            <button id="clearLayer">✕</button>
+            <button id="exportJson">💾</button>
+            <button id="importJson">📂</button>
+            <button id="saveProject">⬇</button>
+            <button id="loadProject">⬆</button>
+            <input id="fileInput" type="file" accept=".json,application/json" style="display:none">
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="status">
+            <span>V: <strong id="layerInfo">1/1</strong></span>
+            <span>Vel: <input id="gridSize" type="number" min="4" max="64" value="16"></span>
+            <button id="applySize">OK</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="palette" class="palette"></div>
+
+      <div class="grid-wrap" id="gridWrap">
+        <div id="grid" class="grid"></div>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="background:#4ade80"></span>Výběr</span>
+        <span><span class="swatch" style="background:rgba(148,163,184,.25)"></span>Předchozí</span>
+        <span class="hint">Klik = položit, pravý = smazat</span>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const STORAGE_KEY = 'minecraft-layer-planner-mobile-v11';
+const PROJECT_KEY = 'minecraft-saved-project-mobile';
+
+const COLORS = [
+  { name: 'black', value: '#000000', chip: '#000000' },
+  { name: 'white', value: '#ffffff', chip: '#ffffff' },
+  { name: 'gray', value: '#808080', chip: '#808080' },
+  { name: 'silver', value: '#c0c0c0', chip: '#c0c0c0' },
+  { name: 'red', value: '#ff5555', chip: '#ff5555' },
+  { name: 'orange', value: '#ff8800', chip: '#ff8800' },
+  { name: 'yellow', value: '#ffff55', chip: '#ffff55' },
+  { name: 'lime', value: '#55ff55', chip: '#55ff55' },
+  { name: 'green', value: '#008000', chip: '#008000' },
+  { name: 'aqua', value: '#55ffff', chip: '#55ffff' },
+  { name: 'cyan', value: '#00aaaa', chip: '#00aaaa' },
+  { name: 'blue', value: '#5555ff', chip: '#5555ff' },
+  { name: 'navy', value: '#000080', chip: '#000080' },
+  { name: 'purple', value: '#800080', chip: '#800080' },
+  { name: 'violet', value: '#ee82ee', chip: '#ee82ee' },
+  { name: 'pink', value: '#ff77aa', chip: '#ff77aa' },
+  { name: 'brown', value: '#8b5a2b', chip: '#8b5a2b' },
+  { name: 'tan', value: '#d2b48c', chip: '#d2b48c' },
+  { name: 'olive', value: '#808000', chip: '#808000' },
+  { name: 'teal', value: '#008080', chip: '#008080' },
+  { name: 'maroon', value: '#800000', chip: '#800000' },
+  { name: 'chocolate', value: '#d2691e', chip: '#d2691e' },
+  { name: 'khaki', value: '#f0e68c', chip: '#f0e68c' },
+  { name: 'crimson', value: '#dc143c', chip: '#dc143c' }
+];
+
+function emptyLayer(size) {
+  return Array.from({ length: size }, () => Array(size).fill(null));
+}
+
+let state = {
+  size: 16,
+  layer: 0,
+  selectedColor: 2,
+  layers: [emptyLayer(16)]
+};
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.layers) && parsed.size) state = parsed;
+  } catch {}
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function ensureLayer(n) {
+  while (state.layers.length <= n) state.layers.push(emptyLayer(state.size));
+}
+
+function resizeAll(newSize) {
+  const newLayers = state.layers.map(layer => {
+    const out = emptyLayer(newSize);
+    for (let y = 0; y < Math.min(newSize, layer.length); y++) {
+      for (let x = 0; x < Math.min(newSize, layer[y].length); x++) out[y][x] = layer[y][x];
+    }
+    return out;
+  });
+  state.size = newSize;
+  state.layers = newLayers.length ? newLayers : [emptyLayer(newSize)];
+  state.layer = Math.min(state.layer, state.layers.length - 1);
+}
+
+function renderPalette() {
+  const palette = document.getElementById('palette');
+  palette.innerHTML = '';
+  COLORS.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = i === state.selectedColor ? 'active' : '';
+    btn.type = 'button';
+    btn.innerHTML = `<span class="chip" style="background:${c.chip}"></span>${c.name}`;
+    btn.onclick = () => {
+      state.selectedColor = i;
+      saveState();
+      renderPalette();
+    };
+    palette.appendChild(btn);
+  });
+}
+
+function cellStyle(value) {
+  return value ? `background:${value}; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18);` : '';
+}
+
+function renderEditor() {
+  ensureLayer(state.layer);
+  const grid = document.getElementById('grid');
+  const layerInfo = document.getElementById('layerInfo');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${state.size}, var(--cell))`;
+
+  const prev = state.layer > 0 ? state.layers[state.layer - 1] : null;
+  const cur = state.layers[state.layer];
+
+  for (let y = 0; y < state.size; y++) {
+    for (let x = 0; x < state.size; x++) {
+      const btn = document.createElement('button');
+      btn.className = 'cell';
+      if (prev && prev[y][x]) btn.classList.add('ghost');
+      if (cur[y][x]) btn.style = cellStyle(cur[y][x]);
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cur[y][x] = COLORS[state.selectedColor].value;
+        saveState();
+        renderEditor();
+        render3D();
+      });
+
+      btn.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        cur[y][x] = null;
+        saveState();
+        renderEditor();
+        render3D();
+      });
+
+      grid.appendChild(btn);
+    }
+  }
+
+  layerInfo.textContent = `${state.layer + 1}/${state.layers.length}`;
+  document.getElementById('prevLayer').disabled = state.layer === 0;
+  document.getElementById('nextLayer').disabled = state.layer >= state.layers.length - 1;
+  renderPalette();
+}
+
+function exportJSON() {
+  const data = {
+    app: 'Minecraft 2D + 3D Builder Mobile',
+    version: 11,
+    size: state.size,
+    layers: state.layers,
+    colors: COLORS,
+    selectedColor: state.selectedColor,
+    createdAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `minecraft-build-${state.size}x${state.size}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importJSONFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || !Array.isArray(parsed.layers) || !parsed.size) {
+        alert('Neplatný JSON soubor.');
+        return;
+      }
+      state = {
+        size: parsed.size,
+        layer: Math.min(parsed.layer ?? 0, parsed.layers.length - 1),
+        selectedColor: parsed.selectedColor ?? 2,
+        layers: parsed.layers
+      };
+      document.getElementById('gridSize').value = state.size;
+      saveState();
+      renderEditor();
+      render3D();
+    } catch {
+      alert('Soubor se nepodařilo načíst.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function saveProject() {
+  const project = {
+    ...state,
+    savedAt: new Date().toLocaleString('cs-CZ'),
+    versions: []
+  };
+  const old = JSON.parse(localStorage.getItem(PROJECT_KEY) || 'null');
+  if (old) {
+    project.versions = old.versions || [];
+    project.versions.push({
+      state: state,
+      savedAt: new Date().toLocaleString('cs-CZ')
+    });
+  }
+  localStorage.setItem(PROJECT_KEY, JSON.stringify(project));
+  alert('Uloženo: ' + project.savedAt);
+}
+
+function loadProject() {
+  const raw = localStorage.getItem(PROJECT_KEY);
+  if (!raw) {
+    alert('Žádný uložený projekt.');
+    return;
+  }
+  try {
+    const project = JSON.parse(raw);
+    state = project.state;
+    document.getElementById('gridSize').value = state.size;
+    saveState();
+    renderEditor();
+    render3D();
+  } catch {
+    alert('Nepodařilo se načíst.');
+  }
+}
+
+function copyPreviousLayer() {
+  if (state.layer === 0) {
+    alert('Žádná předchozí vrstva.');
+    return;
+  }
+  state.layers[state.layer] = structuredClone(state.layers[state.layer - 1]);
+  saveState();
+  renderEditor();
+  render3D();
+}
+
+document.getElementById('prevLayer').onclick = () => {
+  state.layer = Math.max(0, state.layer - 1);
+  saveState();
+  renderEditor();
+  render3D();
+};
+
+document.getElementById('nextLayer').onclick = () => {
+  ensureLayer(state.layer + 1);
+  state.layer = Math.min(state.layers.length - 1, state.layer + 1);
+  saveState();
+  renderEditor();
+  render3D();
+};
+
+document.getElementById('addLayer').onclick = () => {
+  state.layers.push(emptyLayer(state.size));
+  state.layer = state.layers.length - 1;
+  saveState();
+  renderEditor();
+  render3D();
+};
+
+document.getElementById('copyPrevLayer').onclick = copyPreviousLayer;
+
+document.getElementById('clearLayer').onclick = () => {
+  state.layers[state.layer] = emptyLayer(state.size);
+  saveState();
+  renderEditor();
+  render3D();
+};
+
+document.getElementById('applySize').onclick = () => {
+  const n = Math.max(4, Math.min(64, parseInt(document.getElementById('gridSize').value || '16', 10)));
+  resizeAll(n);
+  saveState();
+  renderEditor();
+  render3D();
+};
+
+document.getElementById('exportJson').onclick = exportJSON;
+document.getElementById('importJson').onclick = () => document.getElementById('fileInput').click();
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) importJSONFile(file);
+  e.target.value = '';
+});
+document.getElementById('saveProject').onclick = saveProject;
+document.getElementById('loadProject').onclick = loadProject;
+
+const viewport = document.getElementById('viewport');
+const fsBtn = document.getElementById('toggleFs');
+document.getElementById('open3d').onclick = () => {
+  viewport.style.display = 'flex';
+};
+
+fsBtn.onclick = () => {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.();
+  } else {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+};
+
+const wrap = document.getElementById('threeWrap');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1220);
+
+const camera = new THREE.OrthographicCamera(-20, 20, 20, -20, 0.1, 1000);
+camera.position.set(30, 30, 30);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+wrap.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 0, 0);
+controls.addEventListener('change', () => renderer.render(scene, camera));
+
+const ambient = new THREE.AmbientLight(0xffffff, 1.2);
+scene.add(ambient);
+
+const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+dir.position.set(20, 40, 10);
+scene.add(dir);
+
+const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 1, metalness: 0 });
+let buildGroup = new THREE.Group();
+scene.add(buildGroup);
+
+function resizeRenderer() {
+  const w = wrap.clientWidth || window.innerWidth;
+  const h = wrap.clientHeight || window.innerHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  const frustum = 22;
+  camera.left = -frustum * aspect;
+  camera.right = frustum * aspect;
+  camera.top = frustum;
+  camera.bottom = -frustum;
+  camera.updateProjectionMatrix();
+}
+
+function render3D() {
+  scene.remove(buildGroup);
+  buildGroup = new THREE.Group();
+
+  const half = (state.size - 1) / 2;
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+  for (let z = 0; z < state.layers.length; z++) {
+    const layer = state.layers[z];
+    for (let y = 0; y < state.size; y++) {
+      for (let x = 0; x < state.size; x++) {
+        const val = layer?.[y]?.[x];
+        if (!val) continue;
+        const mat = new THREE.MeshStandardMaterial({
+          color: val,
+          roughness: 0.95,
+          metalness: 0.02
+        });
+        const mesh = new THREE.Mesh(boxGeo, mat);
+        mesh.position.set(x - half, z, y - half);
+        buildGroup.add(mesh);
+      }
+    }
+  }
+
+  if (buildGroup.children.length === 0) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 4), baseMat);
+    base.position.y = -0.1;
+    buildGroup.add(base);
+  }
+
+  scene.add(buildGroup);
+  controls.target.set(0, Math.max(0, (state.layers.length - 1) / 2), 0);
+  controls.update();
+  resizeRenderer();
+  renderer.render(scene, camera);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => resizeRenderer());
+
+loadState();
+document.getElementById('gridSize').value = state.size;
+renderEditor();
+resizeRenderer();
+render3D();
+animate();
+</script>
+</body>
+</html>
